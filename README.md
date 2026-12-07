@@ -23,7 +23,6 @@
 | `src/slack_cards.py` | Slack 카드 블록 생성과 길이 검사 |
 | `src/us_open.py`, `src/us_close.py` | 미국장 개장과 마감 카드 |
 | `src/db.py` | SQLite 스키마 (`docs/db-schema.md`) |
-| `AGENT.md` | 에이전트 역할 계약과 운영 이력 |
 
 ## 실행
 

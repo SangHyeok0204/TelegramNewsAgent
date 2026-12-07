@@ -2,9 +2,9 @@
 """TelegramNewsAgent Slack 카드 (2026-09-10).
 
 `data/output/dashboard_analysis.json`(대시보드 집계 payload)을 그대로 받아 Slack 카드로 옮긴다.
-JSON 자체는 손대지 않는다 — MABS TradingDesk 가 계속 그 파일을 읽는다.
+JSON 자체는 손대지 않는다 — 대시보드가 계속 그 파일을 읽는다.
 
-문장 규칙: 짧고 쉬운 말(ELI5). 값은 굵게. 헤더 + 불릿 + 컨텍스트 3단 (`Agents/CLAUDE.md`).
+문장 규칙: 짧고 쉬운 말(ELI5). 값은 굵게. 헤더 + 불릿 + 컨텍스트 3단.
 발송은 공용 `Agents/slack_notify.py` 하나만 거친다(표준 라이브러리 전용).
 
     .venv\\Scripts\\python -X utf8 -m src.slack_cards --dry-run [--new]    # blocks JSON 만 출력
@@ -178,7 +178,7 @@ def load_payload(path=None):
 
 
 # ---------------------------------------------------------------------------
-# 카드 v2 (2026-09-10 owner 요청): 분야별 핵심 3 + 놓칠 뉴스 2, 헤드라인 하이퍼링크,
+# 카드 v2: 분야별 핵심 3 + 놓칠 뉴스 2, 헤드라인 하이퍼링크,
 # 기사 썸네일(og:image), 키워드는 한 줄씩 줄바꿈. Block Kit 블록을 직접 만든다.
 # ---------------------------------------------------------------------------
 import re
@@ -255,7 +255,7 @@ def _item_card(item, thumbs=True):
             break
         body = cand
     link = str(item.get("link") or "").strip()
-    if link.startswith("http"):  # 2026-09-14 owner: 제목에도 링크. title 은 mrkdwn 이라 <url|text> 가 들어간다
+    if link.startswith("http"):  # 제목에도 링크. title 은 mrkdwn 이라 <url|text> 가 들어간다
         title = f"<{link}|{title[:150 - len(link) - 3]}>"
     card = {"type": "card",
             "title": {"type": "mrkdwn", "text": title[:150]},
@@ -270,7 +270,7 @@ def _item_card(item, thumbs=True):
 
 
 def _item_section(item, thumbs=True):
-    """뉴스 1건 → section 블록 (2026-09-20 owner: carousel 은 한 화면에 1건만 보여 세로 목록으로 되돌림).
+    """뉴스 1건 → section 블록 (carousel 은 한 화면에 1건만 보여 세로 목록으로 되돌림).
     본문 = 링크 제목(굵게) + '핵심 키워드' 불릿, 오른쪽 accessory 에 og:image 썸네일."""
     text = f"*{_link(item)}*\n*핵심 키워드*" + "".join(f"\n• {k}" for k in _keywords(item))
     block = {"type": "section", "text": {"type": "mrkdwn", "text": text[:3000]}}
@@ -298,7 +298,7 @@ def news_blocks(payload, new_items, total, dedup_cost=0.0, thumbs=True):
     blocks = [{"type": "header", "text": {"type": "plain_text", "text": f"📰 새 뉴스 · {end:%m-%d %H}:00 (최근 24h 기준)"[:150]}}]
     for key, heading in SECTIONS:
         # 2026-09-14 카드 v3: 분류마다 carousel 하나, 안에 뉴스 card. top 뒤에 notable 을 같은 줄에 잇는다
-        # (owner: '놓치기 쉬운 뉴스' 를 따로 빼지 않는다).
+        # ('놓치기 쉬운 뉴스' 를 따로 빼지 않는다).
         items = [i for i in shown_items(new_items) if i.get("section") == key]
         if not items:
             continue
@@ -315,7 +315,7 @@ def news_blocks(payload, new_items, total, dedup_cost=0.0, thumbs=True):
     return blocks
 
 
-# ── 카드 형식 하네스 (2026-09-26 owner: us_close 카드를 레퍼런스로 모든 카드에 적용) ──
+# ── 카드 형식 하네스 (us_close 카드를 레퍼런스로 모든 카드에 적용) ──
 LINE_MAX = 140          # 한 줄(줄바꿈 사이) 최대 글자 — 넘으면 가로로 지저분하게 흐른다
 PARA_MAX = 200          # 줄바꿈 없는 문단 상한 — 요약은 불릿 여러 줄로 쪼개야 한다
 FIELDS_MAX = 10         # section.fields 상한 (Slack)
@@ -325,7 +325,7 @@ BLOCKS_LIMIT = 50
 def lint_blocks(blocks) -> list[str]:
     """Slack 제한 + 가독성 규칙 위반 목록. 비어 있으면 통과.
     규칙: 블록 ≤50 · header ≤150자 · section ≤3,000자 · fields ≤10 · 한 줄 ≤LINE_MAX(URL 제외)
-          · 줄바꿈 없는 문단 ≤PARA_MAX · table/carousel 금지(2026-09-19/20 owner)."""
+          · 줄바꿈 없는 문단 ≤PARA_MAX · table/carousel 금지."""
     out = []
     if len(blocks) > BLOCKS_LIMIT:
         out.append(f"블록 {len(blocks)}개 > {BLOCKS_LIMIT}")
@@ -372,7 +372,7 @@ def send_blocks(blocks, text):
 
 
 def send_extra(blocks, text):
-    """2026-10-10 owner: 06:55/12:55 새 뉴스 카드만 다른 워크스페이스 웹훅(NEWS_EXTRA_WEBHOOK_URL)에도 복사 발송.
+    """06:55/12:55 새 뉴스 카드만 다른 워크스페이스 웹훅(NEWS_EXTRA_WEBHOOK_URL)에도 복사 발송.
     키가 없으면 조용히 건너뛴다. 실패해도 본 발송·이력에는 영향 없다."""
     try:
         sn = _slack_notify()

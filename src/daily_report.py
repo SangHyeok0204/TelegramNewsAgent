@@ -1,9 +1,9 @@
 """최근 24h 토픽 집계 — Opus(+/team) 1콜로 매크로·산업·종목별 이슈를 뽑아 JSON 으로 남긴다.
 
 `collect.py` 의 매 정시 작업이 부른다. 산출물은 `output/dashboard_analysis.json` 하나이고
-MABS TradingDesk 와 Slack '새 뉴스' 카드가 그 파일(또는 반환 payload)을 읽는다.
+대시보드와 Slack '새 뉴스' 카드가 그 파일(또는 반환 payload)을 읽는다.
 
-2026-09-10: 일간 HTML 리포트(`텔레그램모니터_YYMMDD.html`)는 owner 결정으로 철회됐다.
+일간 HTML 리포트는 쓰지 않는다.
 generate·render_html·import_from_html 과 CSS·하이라이트 블록을 이 파일에서 지웠다 —
 매 정시 카드가 그 역할을 대신한다. 파일 이름은 이력 때문에 그대로 둔다.
 
@@ -29,7 +29,7 @@ CLAUDE_TIMEOUT = 1500  # 25분. /team 은 워커 여럿이 링크까지 찾아 �
 # 한 번의 호출이 두 정시 슬롯에 걸치면 안 된다 — 매달린 콜은 여기서 끊는다 (2026-09-10).
 
 # 집계 모델 — 기본 Opus + /team. 콜당 $5~9 이고 매 정시면 하루 $120~200 이지만
-# owner 가 그 비용을 받아들이고 품질을 택했다 (2026-09-10 결정).
+# 비용보다 요약 품질을 택했다.
 # 싸게 돌려야 할 때만 환경변수로 내린다: TELEGRAM_BOT__AGG_MODEL=sonnet · TELEGRAM_BOT__AGG_TEAM=0.
 AGG_MODEL = os.getenv("TELEGRAM_BOT__AGG_MODEL") or MODEL
 AGG_TEAM = (os.getenv("TELEGRAM_BOT__AGG_TEAM") or "1").strip().lower() in ("1", "true", "yes")
@@ -153,7 +153,7 @@ def _site(host):
 
 def accept_link(link, domains, added):
     """link 를 쓸지 판단 → 쓸 URL 또는 "". 유료(로그인) 기사는 버리고, 뉴스 리스트에 있는 사이트면 그대로.
-    없으면(2026-10-04 owner) 비기사 사이트가 아니고 실제로 열리는 URL 만 받고, 호스트를 added 에 모은다 → add_domains."""
+    없으면 비기사 사이트가 아니고 실제로 열리는 URL 만 받고, 호스트를 added 에 모은다 → add_domains."""
     link = (link or "").strip()
     host = _norm_host(link)
     if not link.startswith("http") or not host or _PAYWALLED.match(link):
@@ -313,7 +313,7 @@ def _gnews_decode(link):
 
 
 def _rss_links(issues, domains, now=None):
-    """구글 뉴스 RSS 로 이슈 제목 검색 → {index: 원문 URL} (2026-11-12 owner). 비용 0, 이슈당 1~3 요청.
+    """구글 뉴스 RSS 로 이슈 제목 검색 → {index: 원문 URL} . 비용 0, 이슈당 1~3 요청.
     3일 내 · 뉴스 리스트 사이트 · 블로그 아님 · 제목 유사도 RSS_MIN_SCORE 이상 중 최고점 1개. 실패한 이슈는 그냥 비운다."""
     import time
     import xml.etree.ElementTree as ET
@@ -353,13 +353,13 @@ def ensure_links(issues, domains, tag, search=_search_links, rss=None):
     2026-10-01: CLI 2.1.285 부터 --json-schema 실행이 StructuredOutput 을 서둘러 내게 해 Opus 리드가 /team·검색을
     건너뛰고 link 를 전부 "" 로 냈다(09-30 13:08·10-01 06:59 도구 호출 0). us_open 은 sonnet 별칭 5.5 전환이 원인.
     집계를 다시 돌리지 않고(같은 압박에 또 걸리고 $3~6) 링크 전용 sonnet 1콜($0.2~0.7)로 메운다.
-    2026-10-04 owner: 0건일 때만이 아니라 빈 링크가 하나라도 있으면 보충한다(10-04 12:55 카드 24건 중 링크 5건).
+    0건일 때만이 아니라 빈 링크가 하나라도 있으면 보충한다(10-04 12:55 카드 24건 중 링크 5건).
     링크는 사이트 우선순위 없이 accept_link 로 거르고, 리스트에 없던 사이트는 뉴스 리스트에 추가한다.
     실패하거나 못 찾으면 경고만 — 링크 없는 카드가 카드 없음보다 낫다."""
     missing = [i for i in issues if not i.get("link")]
     if not missing:
         return 0.0
-    # 2026-11-12 owner: sonnet 보충 전에 구글 뉴스 RSS 로 먼저 채운다(무료) — 1달 실측 못 찾은 284건 중 80건 회수
+    # sonnet 보충 전에 구글 뉴스 RSS 로 먼저 채운다(무료) — 1달 실측 못 찾은 284건 중 80건 회수
     n, added = 0, {}
     for k, url in (rss or _rss_links)(missing, domains).items():
         if 0 <= k < len(missing) and (url := accept_link(url, domains, added)):

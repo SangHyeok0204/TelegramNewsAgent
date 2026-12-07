@@ -16,7 +16,7 @@ def make_client() -> TelegramClient:
     """설정값으로 Telethon 클라이언트를 만든다(다른 모듈에서 재사용)."""
     if not config.API_ID or not config.API_HASH:
         raise SystemExit(
-            "[client] .env(회사 PC: 중앙 vault, 단독 PC: 프로젝트 .env)에 "
+            "[client] 프로젝트 .env 에 "
             "TELEGRAM_BOT__TG_API_ID/TELEGRAM_BOT__TG_API_HASH가 필요합니다. "
             "my.telegram.org에서 발급 후 입력하세요."
         )

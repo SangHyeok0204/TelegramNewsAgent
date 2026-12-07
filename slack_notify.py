@@ -97,9 +97,9 @@ def card(title, lines=None, fields=None, context=None, emoji=None) -> list:
 
 
 def lint_blocks(blocks) -> list:
-    """카드 형식 하네스 (2026-09-26 owner, 레퍼런스 = TelegramNewsAgent us_close 카드).
+    """카드 형식 하네스 (레퍼런스 = us_close 카드).
     블록 ≤50 · header ≤150자 · 텍스트 ≤3,000자 · fields ≤10 · 한 줄 ≤140자(URL 제외) · 줄바꿈 없는 문단 ≤200자 · carousel 금지.
-    table 은 허용(2026-09-28 owner) — 대신 Slack 제한(≤100행·≤20열·열 수 일치·전체 ≤10,000자)을 검사한다.
+    table 은 허용 — 대신 Slack 제한(≤100행·≤20열·열 수 일치·전체 ≤10,000자)을 검사한다.
     위반 목록을 돌려준다(비면 통과). 표준 라이브러리만."""
     out = []
     if len(blocks) > 50:
@@ -155,9 +155,9 @@ def post(blocks=None, text="", channel=None, thread_ts=None, token=None) -> dict
         return {"ok": False, "error": "missing_SLACK_CHANNEL_ID"}
 
     payload = {"channel": channel, "text": _cut(text, SECTION_MAX),
-               "unfurl_links": False, "unfurl_media": False}  # 2026-09-13 owner: 링크 미리보기(원문 발췌·이미지) 끔 — 하이퍼링크만
+               "unfurl_links": False, "unfurl_media": False}  # 링크 미리보기(원문 발췌·이미지) 끔 — 하이퍼링크만
     if blocks:
-        for p in lint_blocks(blocks):   # 2026-09-26 owner: 카드 형식 하네스(공용) — 위반은 경고만, 발송은 막지 않는다
+        for p in lint_blocks(blocks):   # 카드 형식 하네스(공용) — 위반은 경고만, 발송은 막지 않는다
             print(f"[card-lint] {text[:20]} — {p}")
         payload["blocks"] = blocks
     if thread_ts:

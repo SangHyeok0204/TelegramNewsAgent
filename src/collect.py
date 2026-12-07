@@ -16,7 +16,7 @@ DB(url_text·attach_text)에 넣는다 (src/enrich.py). 청킹이 제목이 아�
 미로그인 동안에는 정시 작업을 아예 돌리지 않는다(claude 비용 0).
 정시 작업은 슬롯 시각(`hourly_slot`)으로 cache/task_state.json 에 기록하고 밀린 슬롯을
 따라잡지 않는다 — 꺼져 있던 시간만큼 집계가 연달아 터지면 비용만 나가고 결과는 거의 같다.
-2026-09-10: 일간 HTML 리포트(07:30)는 owner 결정으로 철회. 매 정시 카드가 대신한다.
+일간 HTML 리포트는 쓰지 않는다. Slack 카드가 대신한다.
 
 ⚠️ 이 파일은 --watch 프로세스에 모듈로 캐시된다. 스케줄을 고쳤으면 **재기동해야**
 반영된다(2026-08-14: 재기동을 안 해 집계 풀링이 한 번도 안 돈 채 이틀 갔다).
@@ -47,7 +47,7 @@ from .client import make_client
 
 SLEEP_BETWEEN = 2  # 방 사이 간격(초) — flood 예방
 
-# LAN 대시보드 하트비트(2026-07-21) — 포트 없는 상주 프로세스 감시용. 실패는 무시.
+# 외부 감시 대시보드 하트비트 — 포트 없는 상주 프로세스 감시용. 실패는 무시.
 # docker: 기본 비활성(빈 값). 필요하면 TELEGRAM_BOT__HEARTBEAT_URL 로 켠다.
 HEARTBEAT_URL = os.getenv("TELEGRAM_BOT__HEARTBEAT_URL", "")
 
@@ -55,7 +55,7 @@ _logfh = None  # --log 시 config.LOG_PATH 로 tee 하는 파일 핸들
 
 
 def _heartbeat():
-    """LAN 대시보드에 살아있음 통지(POST, 실패는 무시)."""
+    """감시 대시보드에 살아있음 통지(POST, 실패는 무시)."""
     if not HEARTBEAT_URL:
         return
     try:
@@ -225,13 +225,13 @@ def _connect():
 STATE_PATH = Path(config.LOG_PATH).parent / "task_state.json"
 RETRY_COOLDOWN = 600  # 작업 실패 시 재시도 대기(초)
 MAX_FAILS = 3
-NIGHT_START, NIGHT_END = 22, 5  # 2026-09-10 owner: 22:00~05:00 는 수집만, 정시 청킹·집계는 05:00 슬롯부터 재개
-SEND_TIMES = ((6, 55), (12, 55))  # 2026-09-14 owner: 매 정시 → 하루 2회. 청킹+집계+새 뉴스 카드 발송 시각
+NIGHT_START, NIGHT_END = 22, 5  # 22:00~05:00 는 수집만, 정시 청킹·집계는 05:00 슬롯부터 재개
+SEND_TIMES = ((6, 55), (12, 55))  # 하루 2회 청킹+집계+새 뉴스 카드 발송 시각
 
 
 def is_night(now):
     return now.hour >= NIGHT_START or now.hour < NIGHT_END
-  # 같은 stamp 재시도 상한 (Agents/CLAUDE.md 루프 규칙, 2026-09-10)
+  # 같은 stamp 재시도 상한
 
 # 정시 작업은 데몬 스레드로 돈다 (2026-09-10) — 집계가 길어도 수집 tick 이 멈추지 않게.
 _STATE_LOCK = threading.Lock()  # task_state.json 은 이 잠금 아래에서만 읽고 쓴다
@@ -269,7 +269,7 @@ def _task_hourly():
     """매 정시(그 :00 수집 직후) — 새 글 청킹 → 최근 24h 집계 → 중복 제거 → 새 뉴스만 카드.
 
     집계는 Opus + /team (daily_report.AGG_MODEL/AGG_TEAM). 콜당 $5~9 = 하루 $120~200 이지만
-    owner 가 비용을 받아들이고 품질을 택했다 (2026-09-10 결정).
+    비용보다 요약 품질을 택했다.
     이미 보낸 뉴스는 최근 3일 이력과 대조해 뺀다 — 새 게 없으면 카드를 보내지 않는다."""
     try:  # 2026-09-11: 수집 사이클 예산에 걸려 비어 있는 링크 본문을 청킹 직전에 채운다(세션 불필요)
         enrich_missing(limit=1500, days=1, budget=300)
@@ -379,7 +379,7 @@ _us_thread = None
 
 
 def _task_us():
-    """평일 저녁 미국장 개장 후 슬롯(2026-09-20 owner) — 새 글 청킹 → us_open(개장 -60분~+85분, 지정 방, sonnet) → 카드."""
+    """평일 저녁 미국장 개장 후 슬롯 — 새 글 청킹 → us_open(개장 -60분~+85분, 지정 방, sonnet) → 카드."""
     processed.process_all()  # 저녁 새 글 청킹(06:55 슬롯 부담도 그만큼 준다)
     from . import us_open
     r = us_open.run(datetime.now(us_open.KST))
@@ -405,14 +405,14 @@ def _run_us_task():
 
 
 def _run_us_close_task():
-    """매 tick — 06:40 미국장 마감 카드 · 08:20 채권·환 카드 (2026-09-26 owner). LLM 없이 DB 만 읽어 1초 안에 끝나므로 스레드 없음.
+    """매 tick — 06:40 미국장 마감 카드 · 08:20 채권·환 카드. LLM 없이 DB 만 읽어 1초 안에 끝나므로 스레드 없음.
     카드 ① : 어제(ET) 가 NYSE 거래일이면. 한투+투행 도착 시 발송, 07:00 이면 있는 것만으로. 상태 키 us_close_slot=세션날짜.
     카드 ② : 08:20~. 한국 영업일이면 키움+KB 오늘자, 휴장이면 투행 값만(축소). 08:30 이면 있는 것만으로. 상태 키 us_bond_slot=오늘."""
     from . import us_close
     now = datetime.now(us_close.KST)
     hm = (now.hour, now.minute)
     st = read_state()
-    # 2026-09-26 owner: 발송 창은 아침뿐 — 창이 지나면(재기동·장애) 그날 카드는 건너뛴다. 밤에 아침 카드가 나가면 안 된다.
+    # 발송 창은 아침뿐 — 창이 지나면(재기동·장애) 그날 카드는 건너뛴다. 밤에 아침 카드가 나가면 안 된다.
     if hm >= (6, 40):
         sess = us_close.us_session_for(now)
         if sess and st.get("us_close_slot") != sess.isoformat():
@@ -511,7 +511,7 @@ def _acquire_watch_lock():
     global _lock_sock
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        # 0.0.0.0 바인드: 락 겸 LAN 대시보드(lan-dashboard) TCP 생존 신호 (SO_REUSEADDR 미사용 → 2번째 bind 는 실패)
+        # 0.0.0.0 바인드: 락 겸 감시 대시보드 TCP 생존 신호 (SO_REUSEADDR 미사용 → 2번째 bind 는 실패)
         s.bind(("0.0.0.0", _LOCK_PORT))
     except OSError:
         s.close()
